@@ -1,0 +1,17 @@
+Rhythmus-App – Changelog
+
+Version: 1.3 → 1.4
+Datum: 26.12.2026
+
+Hinzugefügt
+- Offline-Modus: Beim ersten Öffnen speichert sich die App auf dem Gerät und startet danach ohne Internet (sw.js).
+- Kurzer Hinweis «Offline bereit», sobald alles gespeichert ist.
+- Automatische Updates: Neue Versionen werden im Hintergrund geladen und sind beim nächsten Start aktiv, mit Hinweis.
+- Web-App-Manifest und Icons in 180, 192 und 512 px.
+
+Geändert
+- Die App liegt jetzt im GitHub-Repository RythmMaster statt als Claude-Artefakt. Das App-Icon ist eine eigene Datei statt im HTML eingebettet.
+
+Minor, weil mit dem Offline-Modus eine neue Funktion dazukommt und Bedienung und Aussehen gleich bleiben.
+
+Version 1.3 liegt unter archiv/. Die Einträge bis 1.3 stehen im früheren Changelog aus dem Claude-Chat.
