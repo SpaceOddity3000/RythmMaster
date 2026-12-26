@@ -1,5 +1,22 @@
 Rhythmus-App – Changelog
 
+Version: 1.4 → 1.5
+Datum: 26.12.2026
+
+Hinzugefügt
+- Eigenes Layout für breite Fenster (ab 820 px): Die Notenlinie nutzt die ganze Breite und wird bis zu 2,8-fach vergrössert. Darunter stehen zwei Reihen: Noten, Notengruppen und Zusätze, dann Pausen, Tempo mit Metronom und Startknopf.
+- In grossen Fenstern sind Baukasten und Startknopf etwas höher.
+
+Geändert
+- iPhones mit breitem Display bekommen im Querformat ebenfalls dieses Layout.
+
+Unverändert
+- Hochformat auf dem Handy, Farben, Formen, Strichstärken und Bedienung.
+
+Minor, weil ein neues Layout dazukommt und das Design-Konzept gleich bleibt.
+
+----------------------------------------
+
 Version: 1.3 → 1.4
 Datum: 26.12.2026
 
@@ -14,4 +31,4 @@ Geändert
 
 Minor, weil mit dem Offline-Modus eine neue Funktion dazukommt und Bedienung und Aussehen gleich bleiben.
 
-Version 1.3 liegt unter archiv/. Die Einträge bis 1.3 stehen im früheren Changelog aus dem Claude-Chat.
+Frühere Versionen ab 1.3 liegen unter archiv/. Die Einträge bis 1.3 stehen im früheren Changelog aus dem Claude-Chat.
