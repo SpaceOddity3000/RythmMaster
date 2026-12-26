@@ -1,7 +1,7 @@
 # RythmMaster
 Eine einfache WebApp um Rhythmen vor zu klopfen
 
-Aktuelle Version: **1.4** – by Claude
+Aktuelle Version: **1.5** – by Claude
 
 ## Auf dem iPhone installieren
 1. Die veröffentlichte Seite mit Internet in Safari öffnen

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Rhythmus-App v1.4 – by Claude</title>
+<title>Rhythmus-App v1.5 – by Claude</title>
 <meta name="description" content="Eine schlichte Rhythmus-App in Schwarz-Weiss zum Üben am Klavier. Noten, Notengruppen, Pausen, Punkt, Triolendach und Haltebögen werden aus einem Baukasten auf eine einzelne Notenlinie gezogen oder angetippt und dann als Klick in Endlosschleife vorgeklopft, auf Wunsch mit leisem Metronom. Mit Taktart-Auswahl, Tempo-Regler und breitem Startknopf, ähnlich einem Rhythmus-Trainer oder Metronom.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -25,7 +25,8 @@
    Schrift   13 · 15 · 17 · 20px, Serifen nur in der Notenschrift, Knopftexte halbfett
    Höhen     44 · 56 · 64px
    Zustände  grau hinterlegt = markiert/gedrückt · schwarz gefüllt = gewählt/aktiv · rot = läuft
-   Bewegung  150 ms */
+   Bewegung  150 ms
+   Computer  ab 820px Breite: Notenlinie über die ganze Breite, darunter zwei Reihen; grosse Fenster 80px hohe Kacheln */
 :root{--red:#ff3b30;--dis:.3;--cap:999px;--box:20px;--line:1.5px;--t:.15s;--cols:repeat(5,minmax(0,1fr)) 8px minmax(0,1fr)}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -114,13 +115,39 @@ body.dragging{user-select:none;-webkit-user-select:none}
 body.dragging,body.dragging *{cursor:grabbing!important}
 
 @media (max-height:640px){.app{gap:8px}.tile{height:56px}.tile svg{height:50px}.staff{min-height:164px}}
+
+/* Breite Fenster: Noten | Gruppen | Zusätze, darunter Pausen | Tempo | Start */
+@media (min-width:820px){
+  .app{max-width:1600px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 16px repeat(3,minmax(0,1.5fr)) 16px repeat(3,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) auto auto;gap:8px;align-items:center;
+    padding:max(12px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left))}
+  header,.staff{grid-column:1/-1}
+  .staff{align-self:stretch;gap:16px}
+  .ctx{font-size:15px}
+  .pal,.grp{display:contents}
+  .tile{grid-row:3}
+  .tile[data-k^=r]{grid-row:4}
+  .tile[data-k=g8x2]{grid-column:7}
+  .tile[data-k=g16x4]{grid-column:8}
+  .tile[data-k=gt8]{grid-column:9}
+  .tile[data-k=tie]{grid-column:11!important}
+  .tile[data-k=dot]{grid-column:12!important}
+  .tile[data-k=tri]{grid-column:13!important}
+  .tempo{grid-area:4/7/5/10;display:flex;gap:16px}
+  #bpm{flex:1}
+  .go{grid-area:4/11/5/14}
+}
+@media (min-width:1200px) and (min-height:720px){
+  .tile{height:80px}
+  .tile svg{height:72px}
+  .go{height:64px}
+}
 </style>
 </head>
 <body>
 <main class="app">
   <header>
     <h1>Rhythmus</h1>
-    <span class="ver" id="ver">v1.4 · by Claude</span>
+    <span class="ver" id="ver">v1.5 · by Claude</span>
     <span class="sp"></span>
     <button class="ib" id="undo" aria-label="Rückgängig" title="Rückgängig" disabled><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
     <button class="ib" id="clr" aria-label="Alle Noten entfernen" title="Alle Noten entfernen"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
@@ -157,7 +184,7 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 <script>
 {
 /* ---------- Version (zentral) ---------- */
-const VERSION = '1.4';                      // bei jeder Revision auch in sw.js anpassen
+const VERSION = '1.5';                      // bei jeder Revision auch in sw.js anpassen
 
 const $ = id => document.getElementById(id);
 const sv = $('sv'), nt = $('nt'), ph = $('ph'), sw = $('sw'), staffEl = $('staff'), ctx = $('ctx'), pal = $('pal'),
@@ -493,7 +520,8 @@ const rect = (b, cls) => `<rect class="${cls}" x="${r2(b.x)}" y="${r2(b.y)}" wid
 function viewSeq() { return dg && dg.started ? dg.base : st.s; }
 function drawStaff() {
   const cw0 = staffEl.clientWidth || 360, ch0 = staffEl.clientHeight || 200;
-  const z = Math.min(1.6, Math.max(1, Math.min((ch0 - 64) / H, cw0 / 250)));   // Platz für die Bearbeiten-Zeile lassen
+  const wide = matchMedia('(min-width:820px)').matches;
+  const z = Math.min(wide ? 2.8 : 1.6, Math.max(1, Math.min((ch0 - 64) / H, cw0 / (wide ? 420 : 250))));   // Platz für die Bearbeiten-Zeile lassen
   if (Math.abs(z - Z) > .005 || !sw.style.height) {
     Z = z; sw.style.height = r2(H * Z) + 'px';
     Object.assign(tsB.style, {left: '0px', top: r2((Y - 32) * Z) + 'px', width: r2(34 * Z) + 'px', height: r2(64 * Z) + 'px', fontSize: r2(27 * Z) + 'px'});

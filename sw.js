@@ -1,7 +1,7 @@
-/* Rhythmus-App v1.4 – by Claude
+/* Rhythmus-App v1.5 – by Claude
    Speichert die App auf dem Gerät, damit sie ohne Internet startet.
    Bei jeder Revision VERSION hier und in index.html anpassen, sonst holen sich die Geräte kein Update. */
-const VERSION = '1.4';
+const VERSION = '1.5';
 const PREFIX = 'rhythmus-app-';
 const CACHE = PREFIX + VERSION;
 const FILES = ['index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
