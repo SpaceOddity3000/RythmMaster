@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rhythmus-App v1.4 – by Claude</title>
+<meta name="description" content="Eine schlichte Rhythmus-App in Schwarz-Weiss zum Üben am Klavier. Noten, Notengruppen, Pausen, Punkt, Triolendach und Haltebögen werden aus einem Baukasten auf eine einzelne Notenlinie gezogen oder angetippt und dann als Klick in Endlosschleife vorgeklopft, auf Wunsch mit leisem Metronom. Mit Taktart-Auswahl, Tempo-Regler und breitem Startknopf, ähnlich einem Rhythmus-Trainer oder Metronom.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rhythmus">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%228%22%20fill%3D%22%23000%22/%3E%3Cg%20fill%3D%22%23fff%22%3E%3Crect%20x%3D%227%22%20y%3D%2244%22%20width%3D%2250%22%20height%3D%221.5%22/%3E%3Cellipse%20cx%3D%2222%22%20cy%3D%2244.7%22%20rx%3D%225.6%22%20ry%3D%224%22%20transform%3D%22rotate%28-22%2022%2044.7%29%22/%3E%3Cellipse%20cx%3D%2242%22%20cy%3D%2244.7%22%20rx%3D%225.6%22%20ry%3D%224%22%20transform%3D%22rotate%28-22%2042%2044.7%29%22/%3E%3Crect%20x%3D%2226.2%22%20y%3D%2215%22%20width%3D%221.6%22%20height%3D%2229%22/%3E%3Crect%20x%3D%2246.2%22%20y%3D%2215%22%20width%3D%221.6%22%20height%3D%2229%22/%3E%3Crect%20x%3D%2226.2%22%20y%3D%2215%22%20width%3D%2221.6%22%20height%3D%224.4%22/%3E%3C/g%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#fff;--ink:#000;--mut:rgba(0,0,0,.55);--tint:rgba(0,0,0,.08);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--ink:#fff;--mut:rgba(255,255,255,.55);--tint:rgba(255,255,255,.14);color-scheme:dark}}
+:root[data-theme=dark]{--bg:#000;--ink:#fff;--mut:rgba(255,255,255,.55);--tint:rgba(255,255,255,.14);color-scheme:dark}
+/* Design-Regeln
+   Radien    Kapsel = alles zum Antippen oder Ziehen · Kreis = Symbolknöpfe · 20px = Flächen, die etwas enthalten
+   Strich    1.5px für alle Umrisse und Symbole · ein Strichelmuster (3/3)
+   Grau      100 % · 55 % Nebentext · 30 % deaktiviert & Hilfsglyphen · 8 % Flächen (dunkel 14 %, sonst unsichtbar)
+   Schrift   13 · 15 · 17 · 20px, Serifen nur in der Notenschrift, Knopftexte halbfett
+   Höhen     44 · 56 · 64px
+   Zustände  grau hinterlegt = markiert/gedrückt · schwarz gefüllt = gewählt/aktiv · rot = läuft
+   Bewegung  150 ms */
+:root{--red:#ff3b30;--dis:.3;--cap:999px;--box:20px;--line:1.5px;--t:.15s;--cols:repeat(5,minmax(0,1fr)) 8px minmax(0,1fr)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;touch-action:manipulation;transition:background-color var(--t),color var(--t),opacity var(--t)}
+button:focus-visible,#sv:focus-visible,input:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+#sv:focus{outline:none}
+@keyframes fi{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.app{min-height:100%;max-width:640px;margin:0 auto;display:flex;flex-direction:column;gap:12px;padding:max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:2px;min-height:44px}
+h1{font-size:20px;line-height:1.05;font-weight:700;margin:0;letter-spacing:-.01em}
+.ver{font-size:13px;color:var(--mut);margin-left:10px}
+.sp{flex:1}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.ib:active{background:var(--tint)}
+.ib:disabled{opacity:var(--dis);cursor:default;background:none}
+.ib[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ib svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:var(--line);stroke-linecap:round;stroke-linejoin:round}
+
+.staff{flex:1 1 auto;min-height:176px;display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.sw{position:relative;width:100%;height:118px;flex:none}
+#sv{position:absolute;inset:0;width:100%;height:100%;fill:currentColor;overflow:visible;-webkit-touch-callout:none}
+#ph{stroke:var(--red);stroke-linecap:round;opacity:0}
+.ts{position:absolute;left:0;top:46px;width:34px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;font:800 27px/.96 "Times New Roman",Times,serif;border-radius:var(--cap)}
+.ts:active{background:var(--tint)}
+.hl,.tg{fill:var(--tint)}
+.tg{stroke:currentColor}
+.fi{animation:fi var(--t) ease-out}
+.ct{stroke:currentColor;stroke-linecap:round}
+.ct.no{stroke-opacity:var(--dis)}
+.pv{opacity:.55}
+.tn{font-family:"Times New Roman",Times,serif;font-style:italic;font-weight:700}
+.dim{opacity:var(--dis)}
+.lf .gi{transform-box:fill-box;transform-origin:50% 70%}
+.lf.hit .gi{animation:pop var(--t) ease-out}
+@keyframes pop{40%{transform:scale(1.3)}}
+
+.ctx{flex:none;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;color:var(--mut);text-align:center}
+.ctx>*{animation:fi var(--t) ease-out}
+.ctx button{height:44px;padding:0 18px;border:var(--line) solid var(--ink);border-radius:var(--cap);color:var(--ink);font-size:15px;font-weight:600;white-space:nowrap}
+.ctx button:active{background:var(--tint)}
+.ctx button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctx button:disabled{opacity:var(--dis)}
+
+.pal{display:grid;grid-template-columns:var(--cols);gap:8px}
+.grp{grid-column:1/6;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{height:64px;border-radius:var(--cap);display:grid;place-items:center;fill:currentColor;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tile:active{background:var(--tint)}
+.tile svg{height:58px;width:100%;overflow:visible;pointer-events:none}
+
+.tempo{display:grid;grid-template-columns:var(--cols);column-gap:8px;align-items:center;min-height:44px}
+.tempo label{grid-column:1/3;display:flex;align-items:center;gap:1px;white-space:nowrap;font-size:17px;font-variant-numeric:tabular-nums}
+#bpmv{font-weight:600}
+#bpmu svg{height:28px;width:18px;fill:currentColor;display:block}
+#met{grid-column:7;justify-self:center}
+#bpm{grid-column:3/6;width:100%;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;cursor:pointer}
+#bpm::-webkit-slider-runnable-track{height:var(--line);background:var(--ink);border-radius:1px}
+#bpm::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-9.25px;border-radius:50%;background:var(--ink);border:0}
+#bpm::-moz-range-track{height:var(--line);background:var(--ink)}
+#bpm::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--ink);border:0}
+
+.go{height:56px;width:100%;border-radius:var(--cap);background:var(--ink);color:var(--bg);font-size:17px;font-weight:600}
+.go.on{background:var(--red);color:#fff}
+
+.ov{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:rgba(0,0,0,0);padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));transition:background-color var(--t)}
+.ov.on{background:rgba(0,0,0,.3)}
+.ov[hidden]{display:none}
+@media (min-width:700px){.ov{align-items:center}}
+.sheet{width:100%;max-width:420px;background:var(--bg);color:var(--ink);border:var(--line) solid var(--ink);border-radius:var(--box);padding:8px 14px 18px;opacity:0;transform:translateY(12px);transition:opacity var(--t),transform var(--t) ease-out}
+.ov.on .sheet{opacity:1;transform:none}
+.sh{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:600;padding-left:6px}
+.tsg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}
+.tsg button{height:72px;display:grid;place-items:center}
+.tsg .pl{display:flex;flex-direction:column;align-items:center;min-width:42px;padding:10px 11px 9px;border:var(--line) solid var(--ink);border-radius:var(--cap);font:800 25px/.9 "Times New Roman",Times,serif;transition:background-color var(--t),color var(--t)}
+.tsg button:active .pl{background:var(--tint)}
+.tsg button[aria-pressed=true] .pl{background:var(--ink);color:var(--bg)}
+
+.ghost{position:fixed;left:0;top:0;width:56px;height:64px;z-index:40;pointer-events:none;display:grid;place-items:center;background:var(--ink);color:var(--bg);fill:currentColor;border-radius:var(--cap);animation:fi var(--t) ease-out}
+.ghost[hidden]{display:none}
+.ghost.del{opacity:var(--dis)}
+.ghost.w2{width:96px}
+.ghost svg{height:58px;width:100%;overflow:visible}
+body.dragging{user-select:none;-webkit-user-select:none}
+body.dragging,body.dragging *{cursor:grabbing!important}
+
+@media (max-height:640px){.app{gap:8px}.tile{height:56px}.tile svg{height:50px}.staff{min-height:164px}}
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Rhythmus</h1>
+    <span class="ver" id="ver">v1.4 · by Claude</span>
+    <span class="sp"></span>
+    <button class="ib" id="undo" aria-label="Rückgängig" title="Rückgängig" disabled><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button class="ib" id="clr" aria-label="Alle Noten entfernen" title="Alle Noten entfernen"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+  </header>
+
+  <section class="staff" id="staff" aria-label="Notenlinie">
+    <div class="sw" id="sw">
+      <svg id="sv" tabindex="0" aria-label="Notenlinie"><g id="nt"></g><line id="ph" x1="0" x2="0" y1="28" y2="96"/></svg>
+      <button class="ts" id="ts" aria-label="Taktart ändern"><span id="tsn">4</span><span id="tsd">4</span></button>
+    </div>
+    <div class="ctx" id="ctx"></div>
+  </section>
+
+  <section class="pal" id="pal" aria-label="Baukasten"></section>
+
+  <div class="tempo">
+    <label for="bpm"><span id="bpmu"></span><span>&nbsp;= <b id="bpmv">80</b></span></label>
+    <input type="range" id="bpm" min="30" max="300" step="1" value="80" aria-label="Tempo in Schlägen pro Minute">
+    <button class="ib" id="met" aria-label="Leises Metronom" title="Leises Metronom" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9.2 3h5.6l4.2 18H5z"/><path d="M6.2 16h11.6"/><path d="M12 16l4.6-10"/><circle cx="14.6" cy="10.4" r="1.4"/></svg></button>
+  </div>
+
+  <button class="go" id="go" aria-pressed="false">Start</button>
+</main>
+
+<div class="ov" id="ov" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="tst">
+    <div class="sh"><span id="tst">Taktart</span><button class="ib" id="tsx" aria-label="Schliessen"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <div class="tsg" id="tsg"></div>
+  </div>
+</div>
+
+<div class="ghost" id="gh" hidden></div>
+
+<script>
+{
+/* ---------- Version (zentral) ---------- */
+const VERSION = '1.4';                      // bei jeder Revision auch in sw.js anpassen
+
+const $ = id => document.getElementById(id);
+const sv = $('sv'), nt = $('nt'), ph = $('ph'), sw = $('sw'), staffEl = $('staff'), ctx = $('ctx'), pal = $('pal'),
+      gh = $('gh'), go = $('go'), bpmIn = $('bpm'), bpmV = $('bpmv'), bpmU = $('bpmu'), tsB = $('ts'),
+      ov = $('ov'), tsg = $('tsg'), undoB = $('undo'), clrB = $('clr');
+$('ver').textContent = 'v' + VERSION + ' · by Claude';
+
+/* ---------- Musik-Grundlagen ---------- */
+const H = 118, Y = 78;                       // SVG-Höhe, y der Notenlinie
+const WH = 192;                              // Ticks pro ganzer Note
+const VAL = {1: 192, 2: 96, 4: 48, 8: 24, 16: 12};
+const NOTE = {1: 'Ganze', 2: 'Halbe', 4: 'Viertel', 8: 'Achtel', 16: 'Sechzehntel'};
+const RESTN = {1: 'ganze Pause', 2: 'halbe Pause', 4: 'Viertelpause', 8: 'Achtelpause', 16: 'Sechzehntelpause'};
+const METERS = [[2,4],[3,4],[4,4],[5,4],[6,4],[2,2],[3,8],[5,8],[6,8],[7,8],[9,8],[12,8]];
+const DONE = [36, 72, 144, 288];             // Notensumme einer vollständigen Triole (3 × 1/16, 1/8, 1/4, 1/2)
+const LS = 'rhythmus-app';
+const r2 = n => Math.round(n * 100) / 100;
+
+const barT = m => m[0] * WH / m[1];
+function beatWins(m) {
+  const [n, d] = m; let w;
+  if (d === 8) w = n === 5 ? [72, 48] : n === 7 ? [48, 48, 72] : n % 3 === 0 ? Array(n / 3).fill(72) : Array(n).fill(24);
+  else w = Array(n).fill(WH / d);
+  let t = 0; return w.map(x => [t, t += x]);
+}
+function unit(m) {                           // Bezugsnote des Tempos
+  const [n, d] = m;
+  if (d === 8) return n % 3 === 0 && n > 3 ? {t: 72, v: 4, d: 1} : {t: 24, v: 8, d: 0};
+  return {t: WH / d, v: d, d: 0};
+}
+
+let uidN = 1;
+const N = (v, r = 0, d = 0, b = 0) => ({k: 'n', id: uidN++, v, r: r ? 1 : 0, d: d ? 1 : 0, b: b ? 1 : 0});   // b = Haltebogen zur nächsten Note
+const T = (c = []) => ({k: 't', id: uidN++, c});
+const nom = e => VAL[e.v] * (e.d ? 1.5 : 1);
+const gsum = g => g.c.reduce((a, e) => a + nom(e), 0);
+const isDone = g => g.c.length > 1 && DONE.includes(gsum(g));
+const dur = e => e.k === 't' ? gsum(e) * 2 / 3 : nom(e);
+const total = s => s.reduce((a, e) => a + dur(e), 0);
+const clone = s => JSON.parse(JSON.stringify(s));
+const fits = s => total(s) <= barT(st.m) + 1e-6;
+
+function findEl(s, id) {
+  for (const e of s) { if (e.id === id) return e; if (e.k === 't') for (const c of e.c) if (c.id === id) return c; }
+  return null;
+}
+function posOf(s, id) {
+  for (let i = 0; i < s.length; i++) {
+    const e = s[i];
+    if (e.id === id) return {i, j: -1, group: e.k === 't'};
+    if (e.k === 't') for (let j = 0; j < e.c.length; j++) if (e.c[j].id === id) return {i, j, group: false};
+  }
+  return null;
+}
+const ins = (s, t, el) => { const a = Array.isArray(el) ? el : [el]; if (t.j >= 0) s[t.i].c.splice(t.j, 0, ...a); else s.splice(t.i, 0, ...a); return s; };
+function mkItem(k) {                        // Baukasten-Schlüssel → Element (oder Liste von Elementen)
+  if (k === 'g8x2') return [N(8), N(8)];
+  if (k === 'g16x4') return [N(16), N(16), N(16), N(16)];
+  if (k === 'gt8') return T([N(8), N(8), N(8)]);
+  return N(+k.slice(1), k[0] === 'r');
+}
+function wrapRange(s, i) {                   // ab Note i so viele Noten nehmen, bis eine Triole voll ist
+  let sum = 0;
+  for (let k = i; k < s.length && k < i + 8; k++) {
+    if (s[k].k === 't') break;
+    sum += nom(s[k]);
+    if (sum > 288) break;
+    if (k > i && DONE.includes(sum)) return [i, k];
+  }
+  return [i, i];
+}
+function wrap(s, rg) { const g = T(s.splice(rg[0], rg[1] - rg[0] + 1)); s.splice(rg[0], 0, g); return g; }
+
+/* ---------- Zustand ---------- */
+const SAMPLE = [{k:'n',v:4},{k:'n',v:8},{k:'n',v:8},{k:'t',c:[{k:'n',v:8},{k:'n',v:8},{k:'n',v:8}]},{k:'n',v:8,d:1},{k:'n',v:16}];
+const okN = e => e && e.k === 'n' && VAL[e.v];
+function norm(s) {
+  const out = [];
+  if (!Array.isArray(s)) return out;
+  for (const e of s) {
+    if (e && e.k === 't' && Array.isArray(e.c)) out.push(T(e.c.filter(okN).map(x => N(+x.v, x.r, x.d && +x.v !== 16, x.b))));
+    else if (okN(e)) out.push(N(+e.v, e.r, e.d && +e.v !== 16, e.b));
+  }
+  return out;
+}
+const okM = m => Array.isArray(m) && METERS.some(([n, d]) => n === +m[0] && d === +m[1]);
+const clampBpm = b => Math.min(300, Math.max(30, Math.round(+b) || 80));
+
+let st = {m: [4, 4], bpm: 80, s: [], metro: false}, isSample = false, sel = null, hist = [], LAY = null, dg = null, Z = 1, lastSel = null;
+const UI = {sw: 1.5, dash: '3 3'};          // Bedien-Striche in echten Pixeln (unabhängig vom Zoom der Notenlinie)
+let flashMsg = '', flashT = 0, svT = 0, suppUntil = 0, suppKey = '';
+
+function tieOK(a, b) { return a && b && !a.e.r && !b.e.r; }      // Bogen nur von Note zu Note
+function fixTies(s) {                        // ungültig gewordene Bögen entfernen (z. B. nach Löschen oder Pause)
+  const ls = flat(s).L.filter(x => !x.empty);
+  ls.forEach((x, k) => { if (x.e.b && !tieOK(x, ls[k + 1])) x.e.b = 0; });
+}
+function save() {
+  clearTimeout(svT);
+  svT = setTimeout(() => { try { localStorage.setItem(LS, JSON.stringify({m: st.m, bpm: st.bpm, s: st.s, metro: st.metro})); } catch (e) {} }, 250);
+}
+function commit(fn, nextSel) {
+  flashMsg = ''; clearTimeout(flashT);
+  hist.push(JSON.stringify({m: st.m, s: st.s}));
+  if (hist.length > 100) hist.shift();
+  fn();
+  fixTies(st.s);
+  isSample = false;
+  if (nextSel !== undefined) sel = nextSel;
+  if (sel != null && !findEl(st.s, sel)) sel = null;
+  save(); render();
+}
+function undo() {
+  const h = hist.pop(); if (!h) return;
+  const o = JSON.parse(h), mChanged = o.m[0] !== st.m[0] || o.m[1] !== st.m[1];
+  st.m = o.m; st.s = o.s;
+  if (sel != null && !findEl(st.s, sel)) sel = null;
+  save(); render();
+  if (mChanged && play) restartPlay();
+}
+function flash(m) {
+  flashMsg = m; clearTimeout(flashT);
+  flashT = setTimeout(() => { flashMsg = ''; renderCtx(); }, 1900);
+  renderCtx();
+}
+
+/* ---------- Glyphen (Ursprung = Notenkopf auf der Linie) ---------- */
+function ell(cx, cy, rx, ry, deg) {
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const x1 = r2(cx - rx * c), y1 = r2(cy - rx * s), x2 = r2(cx + rx * c), y2 = r2(cy + rx * s);
+  return `M${x1} ${y1}A${rx} ${ry} ${deg} 1 0 ${x2} ${y2}A${rx} ${ry} ${deg} 1 0 ${x1} ${y1}Z`;
+}
+const HEAD = ell(0, 0, 6.3, 4.5, -22);
+const HALF = HEAD + ell(0, 0, 4.7, 2.35, -28);
+const WHOLE = ell(0, 0, 7.5, 4.7, 0) + ell(0, 0, 4, 2.7, 60);
+function flagP(dy, k) {
+  const y = -34 + dy, p = (a, b) => `${a} ${r2(y + b * k)}`;
+  return `<path d="M${p(6.2,0)}C${p(6.4,6)} ${p(10.8,8.5)} ${p(13.2,13)}C${p(15.2,16.8)} ${p(14.5,21)} ${p(12.4,24.5)}C${p(13.2,19.5)} ${p(11.8,15.6)} ${p(6.2,12.5)}Z"/>`;
+}
+const SK = 'fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"';
+const REST = {
+  1: `<rect x="-6" y="0" width="12" height="5.5"/>`,
+  2: `<rect x="-6" y="-5.5" width="12" height="5.5"/>`,
+  4: `<path d="M-2.2 -14.6L3.9 -6.9L-0.6 0L3.7 6.6C0.5 5 -2.6 6.6 -1.2 10C-0.4 12 0.2 13.4 1.2 14.6C-1.4 13.2 -3.6 10.4 -2.6 7.4C-1.9 5.2 0.2 4.4 2 5.2L-3.7 -0.8L0.3 -7.9Z"/>`,
+  8: `<circle cx="-2.6" cy="-3.6" r="2.6"/><path d="M-2.6 -1.4C-0.4 -0.2 2.6 -1.4 4.4 -5.4M4.4 -5.6L-0.6 9" ${SK} stroke-width="1.5"/>`,
+  16: `<circle cx="-1.2" cy="-5.6" r="2.3"/><circle cx="-3.6" cy="1.8" r="2.3"/><path d="M-1.2 -3.5C0.9 -2.3 3.6 -3.5 5.2 -7.4M-3.6 3.9C-1.5 5.1 1.1 3.9 2.7 0M5.2 -7.6L-0.6 11.5" ${SK} stroke-width="1.5"/>`
+};
+function glyph(e, flag) {
+  if (e.r) return REST[e.v] + (e.d ? `<circle cx="10.5" cy="-4.5" r="1.9"/>` : '');
+  let o = `<path fill-rule="evenodd" d="${e.v === 1 ? WHOLE : e.v === 2 ? HALF : HEAD}"/>`;
+  if (e.v > 1) o += `<rect x="4.7" y="-34" width="1.5" height="33.4"/>`;
+  if (flag && e.v === 8) o += flagP(0, 1);
+  if (flag && e.v === 16) o += flagP(0, .85) + flagP(7, .85);
+  if (e.d) o += `<circle cx="${e.v === 1 ? 12.5 : flag && e.v >= 8 ? 12.5 : 11}" cy="-4.5" r="1.9"/>`;
+  return o;
+}
+const LINE = '<rect x="-15" y="-.5" width="38" height="1" opacity=".3"/>';
+function mini(inner, line = true) { return `<svg viewBox="-18 -50 44 66" aria-hidden="true">${line ? LINE : ''}${inner}</svg>`; }
+function brk(x1, x2, y, s, sw, extra = '') {   // ein Triolendach für alles: Linie, Kacheln, Vorschau
+  const c = (x1 + x2) / 2, g = 6.5 * s, hk = 5 * s;
+  return `<path d="M${r2(x1)} ${r2(y + hk)}V${r2(y)}H${r2(c - g)}M${r2(c + g)} ${r2(y)}H${r2(x2)}V${r2(y + hk)}" fill="none" stroke="currentColor" stroke-width="${sw}"${extra}/>` +
+         `<text x="${r2(c)}" y="${r2(y + 4.6 * s)}" font-size="${r2(13 * s)}" text-anchor="middle" class="tn">3</text>`;
+}
+function tieP(x1, x2, y, s) {               // Haltebogen unter den Notenköpfen (Hälse zeigen nach oben)
+  const d = Math.min(8 * s, (x2 - x1) * .2 + 2 * s), th = 1.7 * s, m = (x1 + x2) / 2;
+  return `M${r2(x1)} ${r2(y)}Q${r2(m)} ${r2(y + 2 * d)} ${r2(x2)} ${r2(y)}Q${r2(m)} ${r2(y + 2 * d - 2 * th)} ${r2(x1)} ${r2(y)}Z`;
+}
+function groupSVG(n, v, o = {}) {             // gebalkte Gruppe; faint = graue Hilfsnoten (für Zusätze)
+  const dx = o.dx || (v === 16 ? 19 : o.tri ? 21 : 22), e = (n - 1) * dx, pad = o.pad || 19, W = e + 2 * pad;
+  let notes = '';
+  for (let i = 0; i < n; i++) notes += `<g transform="translate(${i * dx} 0)"><path d="${HEAD}"/><rect x="4.7" y="-34" width="1.5" height="33.4"/></g>`;
+  notes += `<rect x="4.7" y="-34" width="${r2(e + 1.5)}" height="4.8"/>`;
+  if (v === 16) notes += `<rect x="4.7" y="-26.4" width="${r2(e + 1.5)}" height="4.8"/>`;
+  let out = `<rect x="${-pad + 4}" y="-.5" width="${W - 8}" height="1" opacity=".3"/>` + (o.faint ? `<g opacity=".3">${notes}</g>` : notes);
+  if (o.tri) out += brk(-7, e + 7, -45, 1, 1.3);
+  return `<svg viewBox="${r2(e / 2 - W / 2)} -50 ${W} 66" aria-hidden="true">${out}</svg>`;
+}
+const TRI_TILE = () => groupSVG(3, 8, {tri: true, faint: true, dx: 12, pad: 11});
+function itemSVG(e) {
+  if (e.k === 't') return TRI_TILE();
+  return mini(e.r ? `<g transform="translate(4 0)">${glyph(e, 0)}</g>` : glyph(e, 1));
+}
+function tileSVG(k) {
+  if (k === 'g8x2') return groupSVG(2, 8);
+  if (k === 'g16x4') return groupSVG(4, 16);
+  if (k === 'gt8') return groupSVG(3, 8, {tri: true});
+  if (k === 'dot') return mini(`<g opacity=".3">${glyph({v: 4}, 1)}</g><circle cx="11.5" cy="-4.5" r="2.2"/>`);
+  if (k === 'tri') return TRI_TILE();
+  if (k === 'tie') return mini(`<g opacity=".3"><g transform="translate(-11 0)">${glyph({v: 4}, 1)}</g><g transform="translate(15 0)">${glyph({v: 4}, 1)}</g></g><path d="${tieP(-5, 10, 4.5, 1.2)}"/>`);
+  return itemSVG({k: 'n', v: +k.slice(1), r: k[0] === 'r' ? 1 : 0});
+}
+
+/* ---------- Flach-Ansicht, Balken, Layout ---------- */
+function flat(s) {
+  const L = [], G = []; let t = 0;
+  s.forEach((e, i) => {
+    if (e.k === 't') {
+      const g = {e, i, L: [], done: isDone(e)};
+      G.push(g);
+      if (!e.c.length) { const x = {e, i, j: -1, g, t, len: 0, empty: 1}; L.push(x); g.L.push(x); }
+      else e.c.forEach((c, j) => { const len = nom(c) * 2 / 3, x = {e: c, i, j, g, t, len}; L.push(x); g.L.push(x); t += len; });
+    } else { L.push({e, i, j: -1, g: null, t, len: nom(e)}); t += nom(e); }
+  });
+  return {L, G, T: t};
+}
+function beams(L, m) {
+  const W = beatWins(m), B = barT(m);
+  const win = t => { for (let k = 0; k < W.length; k++) if (t >= W[k][0] - 1e-6 && t < W[k][1] - 1e-6) return k; return -1; };
+  const out = []; let cur = [];
+  const flush = () => { if (cur.length > 1) out.push(cur); cur = []; };
+  for (const x of L) {
+    const ok = !x.empty && !x.e.r && x.e.v >= 8 && x.t < B - 1e-6;
+    if (!ok) { flush(); continue; }
+    if (cur.length) {
+      const p = cur[cur.length - 1];
+      const same = x.g ? p.g === x.g : (!p.g && win(x.t) >= 0 && win(x.t) === win(p.t));
+      if (!same) flush();
+    }
+    cur.push(x);
+  }
+  flush();
+  return out;
+}
+function fit(raw, mn, tot) {                  // Breiten: zeitproportional, aber nie enger als das Minimum
+  const n = raw.length; if (!n) return {w: [], sc: 1};
+  const sm = mn.reduce((a, b) => a + b, 0);
+  if (sm >= tot) { const f = tot / sm; return {w: mn.map(x => x * f), sc: f}; }
+  const fx = new Array(n).fill(false), w = new Array(n).fill(0);
+  for (let it = 0; it <= n; it++) {
+    let fixed = 0, fr = 0;
+    for (let k = 0; k < n; k++) if (fx[k]) fixed += mn[k]; else fr += raw[k];
+    const free = tot - fixed;
+    if (fr <= 1e-9) { const ex = free / n; for (let k = 0; k < n; k++) w[k] = mn[k] + ex; break; }
+    let ch = false;
+    for (let k = 0; k < n; k++) {
+      if (fx[k]) { w[k] = mn[k]; continue; }
+      w[k] = raw[k] * free / fr;
+      if (w[k] < mn[k] - 1e-9) { fx[k] = true; ch = true; }
+    }
+    if (!ch) break;
+  }
+  return {w, sc: 1};
+}
+function layout(s, m, Wd) {
+  const F = flat(s), B = barT(m), xs = 40, xe = Wd - 15, cw = Math.max(60, xe - xs), S = Math.max(B, F.T);
+  const bm = beams(F.L, m), inB = new Set(); bm.forEach(g => g.forEach(x => inB.add(x)));
+  const raw = [], mn = [];
+  for (const x of F.L) {
+    raw.push(cw * x.len / S);
+    let w;
+    if (x.empty) w = 44;
+    else { const e = x.e; w = e.r ? (e.v <= 2 ? 22 : 19) : e.v === 1 ? 24 : (e.v >= 8 && !inB.has(x)) ? 26 : 20; if (e.d) w += 7; }
+    mn.push(w);
+  }
+  const hasR = F.T < B - 1e-6;
+  if (hasR) { raw.push(cw * (B - F.T) / S); mn.push(0); }
+  const {w, sc} = fit(raw, mn, cw);
+  let a = xs;
+  F.L.forEach((x, k) => { x.a = a; x.w = w[k]; a += w[k]; x.hx = x.empty ? x.a + x.w / 2 : x.a + Math.min(11 * sc, x.w / 2); });
+  const R = hasR ? {t: F.T, len: B - F.T, a, w: w[w.length - 1]} : null;
+  return {F, bm, inB, sc, xs, B, R, endL: a, end: xs + cw};
+}
+function barX(L) {
+  if (L.F.T <= L.B + 1e-6) return L.end;
+  const n = L.F.L.find(x => x.t >= L.B - 1e-6);
+  return n ? n.a - 8 : L.end;
+}
+function triBox(g, sc) {
+  const f = g.L[0], l = g.L[g.L.length - 1];
+  if (f.empty) return {x1: f.hx - 13.5 * sc, x2: f.hx + 13.5 * sc, empty: 1};
+  return {x1: f.hx - 7 * sc, x2: l.hx + 7 * sc};
+}
+function resolve(p, n, seq) {                // Einfügeziel einer Lücke zwischen p und n
+  const open = g => g && !g.done;
+  if (p && n && p.g && p.g === n.g) return {i: n.i, j: n.j};
+  if (p && p.g && open(p.g)) return {i: p.i, j: p.empty ? 0 : p.j + 1};
+  if (n && n.g && open(n.g)) return {i: n.i, j: 0};
+  return {i: n ? n.i : seq.length, j: -1};
+}
+function bounds(L, seq, top) {
+  const Ls = L.F.L, out = [];
+  for (let k = 0; k <= Ls.length; k++) {
+    const p = Ls[k - 1], n = Ls[k];
+    const x = n ? n.a : (p ? p.a + p.w : L.xs);
+    if (top) {
+      if (n && n.g && !n.empty && n.j > 0) continue;
+      out.push({x, tgt: {i: n ? n.i : seq.length, j: -1}});
+      continue;
+    }
+    const tgt = resolve(p, n, seq);
+    let bx = x;
+    if (tgt.j >= 0 && !seq[tgt.i].c.length) bx = (n && n.empty ? n : p).hx;
+    out.push({x: bx, tgt});
+  }
+  return out;
+}
+
+/* ---------- Zeichnen ---------- */
+function beamSVG(g, sc) {
+  const yt = Y - 34 * sc, th = 4.8 * sc, hw = .75 * sc, sx = x => x.hx + 5.45 * sc;
+  const R = (x1, x2, y) => `<rect x="${r2(x1)}" y="${r2(y)}" width="${r2(Math.max(0, x2 - x1))}" height="${r2(th)}"/>`;
+  let o = R(sx(g[0]) - hw, sx(g[g.length - 1]) + hw, yt);
+  const y2 = yt + 7.6 * sc;
+  for (let k = 0; k < g.length; k++) {
+    const x = g[k]; if (x.e.v !== 16) continue;
+    const p = g[k - 1], n = g[k + 1], pn = p && p.e.v === 16, nn = n && n.e.v === 16;
+    if (nn) o += R(sx(x) - hw, sx(n) + hw, y2);
+    else if (!pn) {
+      const right = k === 0, nb = right ? n : p, len = Math.min(9 * sc, Math.abs(sx(nb) - sx(x)) * .5);
+      o += right ? R(sx(x) - hw, sx(x) + len, y2) : R(sx(x) - len, sx(x) + hw, y2);
+    }
+  }
+  return o;
+}
+function holder(cx, s) {                     // Platzhalter: gleiche Kapsel wie die Markierung einer Note
+  return `<rect x="${r2(cx - 13.5 * s)}" y="${r2(Y - 38 * s)}" width="${r2(27 * s)}" height="${r2(54 * s)}" rx="${r2(13.5 * s)}" fill="none" stroke="currentColor" stroke-width="${UI.sw}" stroke-dasharray="${UI.dash}"/>`;
+}
+function triSVG(g, sc, bold) {
+  const b = triBox(g, sc), dash = (b.empty || !g.done) ? ` stroke-dasharray="${UI.dash}"` : '';
+  let o = `<g data-id="${g.e.id}">`;
+  if (b.empty) o += holder((b.x1 + b.x2) / 2, sc);
+  return o + brk(b.x1, b.x2, Y - 45 * sc, sc, r2((bold ? 2.6 : 1.3) * sc), dash) + '</g>';
+}
+function boxOf(L, id) {
+  const sc = L.sc;
+  for (const g of L.F.G) if (g.e.id === id) { const b = triBox(g, sc); return {x: b.x1 - 6, y: Y - 56 * sc, w: b.x2 - b.x1 + 12, h: 74 * sc}; }
+  for (const x of L.F.L) if (!x.empty && x.e.id === id) return {x: x.hx - 11 * sc, y: Y - 42 * sc, w: (x.e.d ? 33 : 27) * sc, h: 58 * sc};
+  return null;
+}
+const cap = (w, h) => r2(Math.min(w, h) / 2);
+const rect = (b, cls) => `<rect class="${cls}" x="${r2(b.x)}" y="${r2(b.y)}" width="${r2(b.w)}" height="${r2(b.h)}" rx="${cap(b.w, b.h)}"${cls === 'tg' ? ` stroke-width="${UI.sw}" stroke-dasharray="${UI.dash}"` : ''}/>`;
+
+function viewSeq() { return dg && dg.started ? dg.base : st.s; }
+function drawStaff() {
+  const cw0 = staffEl.clientWidth || 360, ch0 = staffEl.clientHeight || 200;
+  const z = Math.min(1.6, Math.max(1, Math.min((ch0 - 64) / H, cw0 / 250)));   // Platz für die Bearbeiten-Zeile lassen
+  if (Math.abs(z - Z) > .005 || !sw.style.height) {
+    Z = z; sw.style.height = r2(H * Z) + 'px';
+    Object.assign(tsB.style, {left: '0px', top: r2((Y - 32) * Z) + 'px', width: r2(34 * Z) + 'px', height: r2(64 * Z) + 'px', fontSize: r2(27 * Z) + 'px'});
+  }
+  UI.sw = r2(1.5 / Z); UI.dash = `${r2(3 / Z)} ${r2(3 / Z)}`;
+  ph.setAttribute('stroke-width', UI.sw); ph.setAttribute('y1', Y - 50); ph.setAttribute('y2', Y + 18);
+  const Wd = Math.max(240, cw0 / Z);
+  sv.setAttribute('viewBox', `0 0 ${r2(Wd)} ${H}`);
+  const seq = viewSeq(), L = LAY = layout(seq, st.m, Wd), sc = L.sc, xB = barX(L);
+  L.A = null;
+  const t = dg && dg.started ? dg.tgt : null;
+  let o = '';
+  const fresh = sel !== lastSel; lastSel = sel;
+  if (!(dg && dg.started) && sel != null) { const b = boxOf(L, sel); if (b) o += rect(b, fresh ? 'hl fi' : 'hl'); }
+  if (t && t.type === 'dot') { const b = boxOf(L, t.L.e.id); if (b) o += rect(b, 'tg'); }
+  if (t && t.type === 'tie') [t.L, t.N].forEach(x => { if (x) o += rect(boxOf(L, x.e.id), 'tg'); });
+  if (t && t.type === 'wrap') for (const x of L.F.L) if (!x.empty && x.j < 0 && t.rg && x.i >= t.rg[0] && x.i <= t.rg[1]) o += rect(boxOf(L, x.e.id), 'tg');
+
+  o += `<rect x="0" y="${Y - .6}" width="${r2(Math.max(xB, L.end) + 15)}" height="1.2"/>`;
+  o += `<circle cx="${r2(xB + 3.5)}" cy="${Y - 5}" r="1.8"/><circle cx="${r2(xB + 3.5)}" cy="${Y + 5}" r="1.8"/>` +
+       `<rect x="${r2(xB + 7.5)}" y="${Y - 12}" width="1.3" height="24"/><rect x="${r2(xB + 11.2)}" y="${Y - 12}" width="3.8" height="24"/>`;
+
+  for (const x of L.F.L) {
+    if (x.empty) continue;
+    o += `<g class="lf${x.t >= L.B - 1e-6 ? ' dim' : ''}" data-id="${x.e.id}" transform="translate(${r2(x.hx)} ${Y}) scale(${r2(sc)})"><g class="gi">${glyph(x.e, !L.inB.has(x))}</g></g>`;
+  }
+  for (const g of L.bm) o += beamSVG(g, sc);
+  const vis = L.F.L.filter(x => !x.empty);
+  vis.forEach((a, k) => { const b = vis[k + 1]; if (a.e.b && tieOK(a, b)) o += `<path${a.t >= L.B - 1e-6 ? ' class="dim"' : ''} d="${tieP(a.hx + 5 * sc, b.hx - 5 * sc, Y + 4 * sc, sc)}"/>`; });
+  const boldId = t && t.type === 'ins' && t.ok && t.tgt.j >= 0 ? seq[t.tgt.i].id : null;
+  for (const g of L.F.G) o += triSVG(g, sc, g.e.id === boldId);
+
+  if (t && t.type === 'ins') o += `<line class="ct${t.ok ? '' : ' no'}" x1="${r2(t.x)}" x2="${r2(t.x)}" y1="${Y - 50}" y2="${Y + 18}" stroke-width="${UI.sw}"${t.ok ? '' : ` stroke-dasharray="${UI.dash}"`}/>`;
+  if (t && t.type === 'dot' && t.ok) { const x = t.L; o += `<circle class="pv" cx="${r2(x.hx + (x.e.r ? 10.5 : 11) * sc)}" cy="${r2(Y - 4.5 * sc)}" r="${r2(2.2 * sc)}"/>`; }
+  if (t && t.type === 'tie' && t.ok) o += `<path class="pv" d="${tieP(t.L.hx + 5 * sc, t.N.hx - 5 * sc, Y + 4 * sc, sc)}"/>`;
+  if (t && t.type === 'wrap' && t.ok && t.rg) {
+    const ls = L.F.L.filter(x => !x.empty && x.j < 0 && x.i >= t.rg[0] && x.i <= t.rg[1]);
+    if (ls.length) o += `<g class="pv">${brk(ls[0].hx - 7 * sc, ls[ls.length - 1].hx + 7 * sc, Y - 45 * sc, sc, r2(1.3 * sc), ` stroke-dasharray="${UI.dash}"`)}</g>`;
+  }
+  if (t && t.type === 'tend' && t.ok) {
+    const cx = L.endL + 22 * sc;
+    o += `<g class="pv">${holder(cx, sc)}${brk(cx - 13.5 * sc, cx + 13.5 * sc, Y - 45 * sc, sc, r2(1.3 * sc), ` stroke-dasharray="${UI.dash}"`)}</g>`;
+  }
+  nt.innerHTML = o;
+  sv.setAttribute('aria-label', describe());
+}
+function describe() {
+  const nm = e => e.r ? (e.d ? 'punktierte ' : '') + RESTN[e.v] : (e.d ? 'punktierte ' : '') + NOTE[e.v] + (e.b ? ' (gebunden)' : '');
+  const parts = st.s.map(e => e.k === 't' ? `Triole (${e.c.map(nm).join(', ') || 'leer'})` : nm(e));
+  return `Notenlinie, Takt ${st.m[0]}/${st.m[1]}: ${parts.join(', ') || 'leer'}`;
+}
+
+/* ---------- Kontextzeile ---------- */
+function defaultHint() {
+  if (total(st.s) > barT(st.m) + 1e-6) return `Zu lang für ${st.m[0]}/${st.m[1]} – der Rest wird nicht gespielt`;
+  if (isSample) return 'Beispielrhythmus · Antippen fügt an, Ziehen platziert';
+  if (!st.s.length) return 'Noten antippen oder auf die Linie ziehen';
+  return 'Note auf der Linie antippen zum Bearbeiten';
+}
+function ctxHTML() {
+  if (dg && dg.started) {
+    const t = dg.tgt;
+    return `<span>${!t ? (dg.mode === 'staff' ? 'Loslassen zum Entfernen' : 'Auf die Notenlinie ziehen')
+      : !t.ok ? t.msg
+      : t.type === 'dot' ? 'Loslassen für Punkt' : t.type === 'tie' ? 'Loslassen für Haltebogen' : t.type === 'wrap' ? 'Loslassen für Triole'
+      : t.type === 'tend' ? 'Loslassen für leeres Triolendach' : 'Loslassen zum Einsetzen'}</span>`;
+  }
+  if (flashMsg) return `<span>${flashMsg}</span>`;
+  const p = sel != null ? posOf(st.s, sel) : null;
+  if (p && p.group) return '<button data-a="ung">Triole auflösen</button><button data-a="del">Entfernen</button>';
+  if (p) {
+    const e = findEl(st.s, sel);
+    return `<button data-a="dot" aria-pressed="${!!e.d}"${e.v === 16 ? ' disabled' : ''}>Punkt</button>` +
+      `<button data-a="rest">${e.r ? 'Note' : 'Pause'}</button><button data-a="del">Entfernen</button>`;
+  }
+  return `<span>${defaultHint()}</span>`;
+}
+function renderCtx() { const h = ctxHTML(); if (h !== ctx._h) { ctx._h = h; ctx.innerHTML = h; } }
+function renderMeta() {
+  $('tsn').textContent = st.m[0]; $('tsd').textContent = st.m[1];
+  tsB.setAttribute('aria-label', `Taktart ${st.m[0]}/${st.m[1]} ändern`);
+  undoB.disabled = !hist.length; clrB.disabled = !st.s.length;
+  $('met').setAttribute('aria-pressed', !!st.metro);
+  bpmIn.value = st.bpm; bpmV.textContent = st.bpm;
+  const u = unit(st.m);
+  bpmU.innerHTML = `<svg viewBox="-9 -38 24 46" aria-hidden="true">${glyph({v: u.v, d: u.d}, 1)}</svg>`;
+}
+function render() { drawStaff(); renderCtx(); renderMeta(); }
+
+/* ---------- Aktionen ---------- */
+function toggleDot(id) {
+  const ns = clone(st.s), e = findEl(ns, id); if (!e) return;
+  if (!e.d && e.v === 16) { flash('Kein Punkt bei Sechzehnteln'); return; }
+  e.d = e.d ? 0 : 1;
+  if (!fits(ns)) { flash('Passt nicht mehr in den Takt'); return; }
+  commit(() => { const x = findEl(st.s, id); x.d = x.d ? 0 : 1; });
+}
+function ungroup(i) {
+  const ns = clone(st.s); ns.splice(i, 1, ...ns[i].c);
+  if (!fits(ns)) { flash('Ohne Triole passt es nicht in den Takt'); return; }
+  commit(() => { st.s.splice(i, 1, ...st.s[i].c); }, null);
+}
+function delSel() {
+  const p = sel != null ? posOf(st.s, sel) : null; if (!p) return;
+  commit(() => {
+    if (p.j >= 0) { const g = st.s[p.i]; g.c.splice(p.j, 1); if (!g.c.length) st.s.splice(p.i, 1); }
+    else st.s.splice(p.i, 1);
+  }, null);
+}
+function tapTile(k) {
+  const p = sel != null ? posOf(st.s, sel) : null;
+  if (k === 'dot') {
+    let id = p && !p.group ? sel : null;
+    if (id == null) { const ls = flat(st.s).L.filter(x => !x.empty); if (ls.length) id = ls[ls.length - 1].e.id; }
+    if (id == null) { flash('Zuerst eine Note setzen'); return; }
+    toggleDot(id); return;
+  }
+  if (k === 'tie') {                         // Bogen von der markierten (sonst vorletzten) Note zur nächsten
+    const ls = flat(st.s).L.filter(x => !x.empty);
+    const i = p && !p.group ? ls.findIndex(x => x.e.id === sel) : ls.length - 2;
+    const a = ls[i], b = ls[i + 1];
+    if (a && a.e.b) { commit(() => { findEl(st.s, a.e.id).b = 0; }); return; }
+    if (!tieOK(a, b)) { flash(p ? 'Der Bogen geht zur nächsten Note – dort steht keine' : 'Zuerst zwei Noten setzen'); return; }
+    commit(() => { findEl(st.s, a.e.id).b = 1; });
+    return;
+  }
+  if (k === 'tri') {
+    if (p && (p.group || p.j >= 0)) { ungroup(p.i); return; }
+    if (p) { commit(() => { sel = wrap(st.s, wrapRange(st.s, p.i)).id; }); return; }
+    if (total(st.s) >= barT(st.m) - 1e-6) { flash('Passt nicht mehr in den Takt'); return; }
+    commit(() => st.s.push(T()));
+    flash('Triolendach gesetzt – jetzt Noten antippen');
+    return;
+  }
+  const item = mkItem(k), isG = k === 'gt8';   // eine Triole darf nicht in eine andere Triole
+  let tgt;
+  if (p) {
+    if (p.group) tgt = !isG && !st.s[p.i].c.length ? {i: p.i, j: 0} : {i: p.i + 1, j: -1};
+    else if (p.j >= 0) { const g = st.s[p.i]; tgt = isG || (isDone(g) && p.j === g.c.length - 1) ? {i: p.i + 1, j: -1} : {i: p.i, j: p.j + 1}; }
+    else tgt = {i: p.i + 1, j: -1};
+  } else if (isG) tgt = {i: st.s.length, j: -1};
+  else { const F = flat(st.s); tgt = resolve(F.L[F.L.length - 1], undefined, st.s); }
+  if (!fits(ins(clone(st.s), tgt, clone(item)))) { flash('Passt nicht mehr in den Takt'); return; }
+  const last = Array.isArray(item) ? item[item.length - 1] : item;
+  commit(() => ins(st.s, tgt, item), p ? last.id : undefined);
+}
+ctx.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || sel == null) return;
+  const a = b.dataset.a, p = posOf(st.s, sel); if (!p) return;
+  if (a === 'dot') toggleDot(sel);
+  else if (a === 'rest') commit(() => { const x = findEl(st.s, sel); x.r = x.r ? 0 : 1; });
+  else if (a === 'del') delSel();
+  else if (a === 'ung') ungroup(p.i);
+});
+undoB.addEventListener('click', undo);
+clrB.addEventListener('click', () => { if (st.s.length) commit(() => { st.s = []; }, null); });
+
+/* ---------- Baukasten ---------- */
+const GROUPS = [['g8x2','Zwei Achtel'],['g16x4','Vier Sechzehntel'],['gt8','Achteltriole']];
+const KEYS = [['tie','Haltebogen',7],
+              ['n1','Ganze Note',1],['n2','Halbe Note',2],['n4','Viertelnote',3],['n8','Achtelnote',4],['n16','Sechzehntelnote',5],['dot','Punkt',7],
+              ['r1','Ganze Pause',1],['r2','Halbe Pause',2],['r4','Viertelpause',3],['r8','Achtelpause',4],['r16','Sechzehntelpause',5],['tri','Triolendach',7]];
+const tileB = (k, l, c) => `<button class="tile"${c ? ` style="grid-column:${c}"` : ''} data-k="${k}" aria-label="${l}" title="${l}">${tileSVG(k)}</button>`;
+pal.innerHTML = `<div class="grp">${GROUPS.map(([k, l]) => tileB(k, l)).join('')}</div>` + KEYS.map(([k, l, c]) => tileB(k, l, c)).join('');
+pal.addEventListener('click', e => {
+  const b = e.target.closest('.tile'); if (!b) return;
+  if (b.dataset.k === suppKey && performance.now() < suppUntil) return;
+  tapTile(b.dataset.k);
+});
+
+/* ---------- Ziehen & Ablegen ---------- */
+function hitStaff(cx, cy) {
+  const L = LAY; if (!L) return null;
+  const r = sv.getBoundingClientRect(), x = (cx - r.left) / Z, y = (cy - r.top) / Z, sc = L.sc;
+  if (y < 4 || y > H - 4) return null;
+  for (const g of L.F.G) {
+    const b = triBox(g, sc);
+    if (b.empty) { if (x >= b.x1 - 4 && x <= b.x2 + 4) return {g}; continue; }
+    if (y < Y - 37 * sc && x >= b.x1 - 10 && x <= b.x2 + 10) return {g};
+  }
+  let best = null, bd = 1e9;
+  for (const lf of L.F.L) { if (lf.empty) continue; const d = Math.abs(lf.hx + 3 * sc - x); if (d < bd) { bd = d; best = lf; } }
+  return best && bd <= 24 ? {L: best} : null;
+}
+function computeTarget(px, py) {
+  const r = staffEl.getBoundingClientRect();
+  if (px < r.left - 12 || px > r.right + 12 || py < r.top - 28 || py > r.bottom + 28) return null;
+  const x = (px - sv.getBoundingClientRect().left) / Z, L = LAY, seq = dg.base, B = barT(st.m), k = dg.kind;
+  if (k === 'leaf' || k === 'group') {
+    const bs = bounds(L, seq, k === 'group');
+    let best = bs[0], bd = 1e9;
+    for (const b of bs) { const d = Math.abs(b.x - x); if (d < bd) { bd = d; best = b; } }
+    const ok = fits(ins(clone(seq), best.tgt, clone(dg.item)));
+    return {type: 'ins', x: best.x, tgt: best.tgt, ok, msg: 'Passt nicht mehr in den Takt'};
+  }
+  const leaves = L.F.L.filter(x => !x.empty);
+  if (k === 'tri' && (x > L.endL - 2 || !leaves.length)) {
+    const ok = L.F.T < B - 1e-6;
+    if (ok || !leaves.length) return {type: 'tend', ok, msg: 'Passt nicht mehr in den Takt'};
+  }
+  if (!leaves.length) return {type: 'none', ok: false, msg: 'Zuerst eine Note setzen'};
+  let best = null, bd = 1e9;
+  for (const lf of leaves) { const d = x >= lf.a && x <= lf.a + lf.w ? 0 : Math.abs(lf.hx - x); if (d < bd) { bd = d; best = lf; } }
+  if (k === 'dot') {
+    const e = best.e;
+    if (e.d) return {type: 'dot', L: best, ok: false, msg: 'Ist schon punktiert'};
+    if (e.v === 16) return {type: 'dot', L: best, ok: false, msg: 'Kein Punkt bei Sechzehnteln'};
+    const ns = clone(seq); findEl(ns, e.id).d = 1;
+    return {type: 'dot', L: best, ok: fits(ns), msg: 'Passt nicht mehr in den Takt'};
+  }
+  if (k === 'tie') {
+    const nx = leaves[leaves.indexOf(best) + 1];
+    if (best.e.b) return {type: 'tie', L: best, N: nx, ok: false, msg: 'Ist schon gebunden'};
+    return {type: 'tie', L: best, N: nx, ok: tieOK(best, nx), msg: best.e.r ? 'Pausen werden nicht gebunden' : 'Der Bogen braucht eine folgende Note'};
+  }
+  if (best.g) return {type: 'wrap', L: best, ok: false, msg: 'Ist schon in einer Triole'};
+  return {type: 'wrap', L: best, rg: wrapRange(seq, best.i), ok: true};
+}
+function beginDrag() {
+  const d = dg;
+  if (d.mode === 'pal') {
+    const k = d.key;
+    d.kind = k === 'dot' ? 'dot' : k === 'tie' ? 'tie' : k === 'tri' ? 'tri' : k === 'gt8' ? 'group' : 'leaf';
+    d.item = d.kind === 'leaf' || d.kind === 'group' ? mkItem(k) : null;
+    d.base = st.s;
+    gh.innerHTML = tileSVG(k); gh.classList.toggle('w2', k[0] === 'g');
+  } else {
+    const h = d.hit; if (!h) return false;
+    d.base = clone(st.s);
+    if (h.g) {
+      d.kind = 'group';
+      const i = d.base.findIndex(e => e.id === h.g.e.id);
+      d.item = d.base.splice(i, 1)[0];
+    } else {
+      d.kind = 'leaf';
+      const p = posOf(d.base, h.L.e.id);
+      if (p.j >= 0) { d.item = d.base[p.i].c.splice(p.j, 1)[0]; d.srcG = d.base[p.i].id; }
+      else d.item = d.base.splice(p.i, 1)[0];
+    }
+    gh.innerHTML = itemSVG(d.item); gh.classList.remove('w2');
+  }
+  sel = null;
+  d.started = true; d.tgt = null;
+  document.body.classList.add('dragging');
+  gh.hidden = false;
+  drawStaff();
+  dragFrame();
+  return true;
+}
+let rq = 0;
+function dragFrame() {
+  rq = 0;
+  const d = dg; if (!d || !d.started) return;
+  const hx = d.cx, hy = d.cy + (d.touch ? -36 : 0);            // Zielpunkt: beim Finger etwas darüber
+  const gx = d.touch ? hx - 28 : d.cx + 14, gy = d.touch ? hy - 80 : d.cy - 76;  // Vorschau schwebt darüber
+  gh.style.transform = `translate(${Math.round(gx)}px,${Math.round(gy)}px)`;
+  d.tgt = computeTarget(hx, hy);
+  gh.classList.toggle('del', d.mode === 'staff' && !d.tgt);
+  drawStaff(); renderCtx();
+}
+function endPointer(cancel) {
+  const d = dg; dg = null;
+  if (!d.started) { if (!cancel && d.mode === 'staff') tapStaff(d.hit); return; }
+  if (d.mode === 'pal') { suppKey = d.key; suppUntil = performance.now() + 500; }
+  gh.hidden = true; gh.classList.remove('del');
+  document.body.classList.remove('dragging');
+  const t = cancel ? undefined : d.tgt;
+  if (cancel) { render(); return; }
+  if (d.mode === 'pal') {
+    if (!t || !t.ok) { if (t && t.msg) flash(t.msg); render(); return; }
+    commit(() => {
+      if (t.type === 'ins') ins(st.s, t.tgt, d.item);
+      else if (t.type === 'dot') findEl(st.s, t.L.e.id).d = 1;
+      else if (t.type === 'tie') findEl(st.s, t.L.e.id).b = 1;
+      else if (t.type === 'wrap') wrap(st.s, t.rg);
+      else if (t.type === 'tend') st.s.push(T());
+    });
+    return;
+  }
+  const cleanup = s => { if (d.srcG == null) return s; const i = s.findIndex(e => e.id === d.srcG); if (i >= 0 && !s[i].c.length) s.splice(i, 1); return s; };
+  if (!t) { commit(() => { st.s = cleanup(d.base); }); flash('Entfernt'); return; }
+  if (!t.ok) { flash(t.msg); render(); return; }
+  commit(() => { st.s = cleanup(ins(d.base, t.tgt, d.item)); });
+}
+function tapStaff(h) {
+  flashMsg = ''; clearTimeout(flashT);
+  if (!h) { if (sel != null) { sel = null; render(); } return; }
+  const id = h.g ? h.g.e.id : h.L.e.id;
+  sel = sel === id ? null : id;
+  render();
+}
+addEventListener('pointerdown', () => { suppUntil = 0; }, true);   // ein neuer Tipp hebt die Klick-Sperre nach dem Ziehen auf
+pal.addEventListener('pointerdown', e => {
+  const b = e.target.closest('.tile'); if (!b || e.button > 0 || dg) return;
+  try { b.setPointerCapture(e.pointerId); } catch (_) {}
+  dg = {mode: 'pal', key: b.dataset.k, pid: e.pointerId, sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, touch: e.pointerType !== 'mouse', started: false};
+});
+staffEl.addEventListener('pointerdown', e => {
+  if (e.button > 0 || dg || e.target.closest('.ts, .ctx')) return;
+  try { staffEl.setPointerCapture(e.pointerId); } catch (_) {}
+  dg = {mode: 'staff', hit: hitStaff(e.clientX, e.clientY), pid: e.pointerId, sx: e.clientX, sy: e.clientY, cx: e.clientX, cy: e.clientY, touch: e.pointerType !== 'mouse', started: false};
+});
+addEventListener('pointermove', e => {
+  const d = dg; if (!d || e.pointerId !== d.pid) return;
+  d.cx = e.clientX; d.cy = e.clientY;
+  if (!d.started) {
+    if (Math.hypot(d.cx - d.sx, d.cy - d.sy) < 7) return;
+    if (!beginDrag()) { dg = null; return; }
+  }
+  e.preventDefault();
+  if (!rq) rq = requestAnimationFrame(dragFrame);
+}, {passive: false});
+addEventListener('pointerup', e => { if (dg && e.pointerId === dg.pid) endPointer(false); });
+addEventListener('pointercancel', e => { if (dg && e.pointerId === dg.pid) endPointer(true); });
+
+/* ---------- Taktart ---------- */
+function openTS() {
+  tsg.innerHTML = METERS.map(([n, d]) => `<button data-n="${n}" data-d="${d}" aria-label="${n}/${d}" aria-pressed="${n === st.m[0] && d === st.m[1]}"><span class="pl"><span>${n}</span><span>${d}</span></span></button>`).join('');
+  clearTimeout(ov._t); ov.hidden = false;
+  requestAnimationFrame(() => requestAnimationFrame(() => ov.classList.add('on')));
+  const cur = tsg.querySelector('[aria-pressed=true]'); if (cur) cur.focus({preventScroll: true});
+}
+function closeTS() {
+  ov.classList.remove('on'); clearTimeout(ov._t);
+  ov._t = setTimeout(() => { ov.hidden = true; }, 150);
+  tsB.focus({preventScroll: true});
+}
+tsB.addEventListener('click', openTS);
+$('tsx').addEventListener('click', closeTS);
+ov.addEventListener('click', e => { if (e.target === ov) closeTS(); });
+tsg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const m = [+b.dataset.n, +b.dataset.d];
+  closeTS();
+  if (m[0] === st.m[0] && m[1] === st.m[1]) return;
+  commit(() => { st.m = m; });
+  if (play) restartPlay();
+});
+
+/* ---------- Tempo ---------- */
+bpmIn.addEventListener('input', () => {
+  st.bpm = clampBpm(bpmIn.value); bpmV.textContent = st.bpm;
+  if (play) retempo();
+  save();
+});
+
+/* ---------- Metronom-Schalter ---------- */
+$('met').addEventListener('click', () => {
+  st.metro = !st.metro; renderMeta(); save();
+  flash(st.metro ? 'Leises Metronom an' : 'Metronom aus');
+});
+
+/* ---------- Audio ---------- */
+let ac = null, master = null, mGain = null, clickBuf = null, tickBuf = null, accBuf = null, play = false, timer = 0, raf = 0;
+let t0 = 0, k0 = 0, spt = .01, sched = 0, srcs = [], vq = [];
+function makeClick(c) {
+  const sr = c.sampleRate, n = Math.round(sr * .06), b = c.createBuffer(1, n, sr), d = b.getChannelData(0);
+  let seed = 7, pk = 0;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647 * 2 - 1;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, att = Math.min(1, t / .0006);
+    d[i] = att * (.8 * Math.exp(-t * 62) * Math.sin(2 * Math.PI * 1950 * t) + .3 * Math.exp(-t * 140) * Math.sin(2 * Math.PI * 3900 * t)) + .35 * Math.exp(-t * 900) * rnd();
+    pk = Math.max(pk, Math.abs(d[i]));
+  }
+  for (let i = 0; i < n; i++) d[i] *= .95 / pk;
+  return b;
+}
+function makeTick(c, f) {                   // leiser, weicher Metronom-Ton
+  const sr = c.sampleRate, n = Math.round(sr * .04), b = c.createBuffer(1, n, sr), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) { const t = i / sr; d[i] = Math.min(1, t / .001) * Math.exp(-t * 110) * Math.sin(2 * Math.PI * f * t); }
+  return b;
+}
+function initAudio() {
+  if (!ac) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+    ac = new AC();
+    master = ac.createGain(); master.gain.value = 1; master.connect(ac.destination);
+    clickBuf = makeClick(ac);
+    mGain = ac.createGain(); mGain.gain.value = .3; mGain.connect(ac.destination);
+    tickBuf = makeTick(ac, 1000); accBuf = makeTick(ac, 1500);
+  }
+  try { const s = ac.createBufferSource(); s.buffer = ac.createBuffer(1, 1, ac.sampleRate); s.connect(ac.destination); s.start(0); } catch (e) {}
+  return true;
+}
+const sPerTick = () => 60 / (st.bpm * unit(st.m).t);
+function noteEvents() {                      // gebundene Noten klingen nicht neu an
+  const B = barT(st.m), ls = flat(st.s).L.filter(x => !x.empty), ev = [];
+  ls.forEach((x, k) => { const p = ls[k - 1]; if (!x.e.r && !(p && p.e.b && tieOK(p, x)) && x.t < B - 1e-6) ev.push({t: x.t, id: x.e.id}); });
+  return ev;
+}
+function events() {
+  const ev = noteEvents();
+  if (st.metro) { const B = barT(st.m), u = unit(st.m).t; for (let t = 0; t < B - 1e-6; t += u) ev.push({t, m: t ? 1 : 2}); }
+  return ev;
+}
+function fire(time, e) {
+  const s = ac.createBufferSource(), at = Math.max(time, ac.currentTime);
+  if (e.m) { s.buffer = e.m === 2 ? accBuf : tickBuf; s.connect(mGain); }
+  else { s.buffer = clickBuf; s.connect(master); vq.push({at, id: e.id}); vq.sort((a, b) => a.at - b.at); }
+  s.start(at); srcs.push({s, at});
+}
+function pump() {
+  if (!play) return;
+  const B = barT(st.m), ev = events(), now = ac.currentTime, hz = k0 + (now + .12 - t0) / spt;
+  srcs = srcs.filter(o => o.at > now - .2);
+  let guard = 0;
+  while (sched < hz && guard++ < 64) {
+    const base = Math.floor(sched / B + 1e-9) * B, end = Math.min(hz, base + B);
+    for (const e of ev) { const tk = base + e.t; if (tk >= sched - 1e-9 && tk < end - 1e-9) fire(t0 + (tk - k0) * spt, e); }
+    sched = end;
+  }
+}
+function retempo() {
+  const now = ac.currentTime;
+  k0 = k0 + (now - t0) / spt; t0 = now; spt = sPerTick();
+}
+function silenceFuture() {
+  const now = ac.currentTime;
+  srcs.forEach(o => { if (o.at > now) try { o.s.stop(); } catch (e) {} });
+  srcs = []; vq = [];
+}
+function restartPlay() {
+  if (!play) return;
+  silenceFuture();
+  spt = sPerTick(); t0 = ac.currentTime + .06; k0 = 0; sched = 0;
+  pump();
+}
+async function start() {
+  if (!initAudio()) { flash('Audio wird von diesem Browser nicht unterstützt'); return; }
+  play = true; renderGo();
+  try { await ac.resume(); } catch (e) {}
+  if (!play) return;
+  if (!noteEvents().length) flash('Noch keine Noten auf der Linie');
+  spt = sPerTick(); t0 = ac.currentTime + .08; k0 = 0; sched = 0; vq = [];
+  pump();
+  clearInterval(timer); timer = setInterval(pump, 25);
+  cancelAnimationFrame(raf); raf = requestAnimationFrame(frame);
+}
+function stop() {
+  play = false; clearInterval(timer); cancelAnimationFrame(raf);
+  if (ac) silenceFuture();
+  ph.style.opacity = 0; renderGo();
+}
+function renderGo() {
+  go.classList.toggle('on', play);
+  go.textContent = play ? 'Stopp' : 'Start';
+  go.setAttribute('aria-pressed', play);
+}
+function anchors(L) {
+  const A = [];
+  for (const x of L.F.L) if (!x.empty && x.len > 0 && x.t < L.B - 1e-6) A.push([x.t, x.hx]);
+  if (L.R) A.push([L.R.t, L.R.a + Math.min(11 * L.sc, L.R.w / 2)]);
+  A.push([L.B, barX(L)]);
+  return A;
+}
+function phX(tk) {
+  const A = LAY.A || (LAY.A = anchors(LAY));
+  if (tk <= A[0][0]) return A[0][1];
+  for (let k = 1; k < A.length; k++) if (tk < A[k][0]) { const [ta, xa] = A[k - 1], [tb, xb] = A[k]; return xa + (xb - xa) * (tk - ta) / ((tb - ta) || 1); }
+  return A[A.length - 1][1];
+}
+function pop(id) {
+  const el = nt.querySelector(`[data-id="${id}"]`); if (!el) return;
+  el.classList.remove('hit'); el.getBoundingClientRect(); el.classList.add('hit');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('hit'), 180);
+}
+function frame() {
+  if (!play) return;
+  const now = ac.currentTime;
+  while (vq.length && vq[0].at <= now + .004) pop(vq.shift().id);
+  const tk = k0 + (now - t0) / spt, B = barT(st.m);
+  if (tk < 0 || !LAY) ph.style.opacity = 0;
+  else { const x = r2(phX(tk % B)); ph.setAttribute('x1', x); ph.setAttribute('x2', x); ph.style.opacity = 1; }
+  raf = requestAnimationFrame(frame);
+}
+go.addEventListener('click', () => { play ? stop() : start(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && play) stop(); });
+
+/* ---------- Tastatur ---------- */
+addEventListener('keydown', e => {
+  if (!ov.hidden) { if (e.key === 'Escape') closeTS(); return; }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+  const a = document.activeElement;
+  if (e.key === ' ' && (a === document.body || a === sv)) { e.preventDefault(); play ? stop() : start(); return; }
+  if (a !== sv) return;
+  const ls = flat(st.s).L.filter(x => !x.empty);
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    e.preventDefault(); if (!ls.length) return;
+    const k = ls.findIndex(x => x.e.id === sel), dir = e.key === 'ArrowRight' ? 1 : -1;
+    const n = k < 0 ? (dir > 0 ? 0 : ls.length - 1) : Math.min(ls.length - 1, Math.max(0, k + dir));
+    sel = ls[n].e.id; render();
+  } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delSel(); }
+  else if (e.key === 'Escape') { sel = null; render(); }
+});
+
+/* ---------- Start ---------- */
+const staffObs = new ResizeObserver(() => drawStaff());
+function boot(d) {
+  let src = d && Array.isArray(d.s) ? d : null;
+  if (!src) { try { src = JSON.parse(localStorage.getItem(LS) || 'null'); } catch (e) { src = null; } }
+  if (src && Array.isArray(src.s) && okM(src.m)) st = {m: [+src.m[0], +src.m[1]], bpm: clampBpm(src.bpm), s: norm(src.s), metro: !!src.metro};
+  else { st = {m: [4, 4], bpm: 80, s: norm(SAMPLE), metro: false}; isSample = true; }
+  render();
+  staffObs.observe(staffEl);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({m: st.m, bpm: st.bpm, s: st.s, metro: st.metro}));
+if (hot && hot.ready) hot.ready(boot); else boot(hot && hot.data ? hot.data : {});
+
+/* ---------- Offline (Service Worker in sw.js) ---------- */
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  const had = !!navigator.serviceWorker.controller;   // lief schon aus dem Speicher?
+  navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => {
+    const watch = w => w && w.addEventListener('statechange', () => {
+      if (w.state === 'activated') flash(had ? 'Neue Version geladen – beim nächsten Start aktiv' : 'Offline bereit');
+    });
+    watch(reg.installing);
+    reg.addEventListener('updatefound', () => watch(reg.installing));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+  }).catch(() => {});
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {}
+}
+}
+</script>
+</body>
+</html>
